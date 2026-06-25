@@ -13,6 +13,7 @@ const { formatStdErr } = require('../helpers/formatStdErr')
 const { convertChineseTraditionalToSimplified, convertSerbianCyrillicToLatin } = require('../lib/convertText');
 const { stripOutTextAndTimestamps } = require('../translate/helpers')
 const { updateQueueItemStatus } = require('../queue/queue');
+const { transcribeWithPegasus } = require('./transcribe-pegasus');
 // const {amountOfRunningJobs} = require("../queue/newQueue");
 const maxConcurrentJobs = Number(process.env.CONCURRENT_AMOUNT);
 
@@ -39,7 +40,8 @@ const libreTranslateHostPath = process.env.LIBRETRANSLATE;
 
 const isProd = nodeEnvironment === 'production';
 
-const whisperPath = which.sync('whisper')
+// nothrow so the app can still boot for Pegasus-only setups where Whisper isn't installed
+const whisperPath = which.sync('whisper', { nothrow: true })
 
 global.transcriptions = [];
 
@@ -131,6 +133,15 @@ async function transcribe ({
         fileDetails
       }), function () {});
 
+      const usePegasus = model === 'pegasus';
+
+      // Whisper runs as a spawned local process and reports progress via
+      // stdout/stderr. The Pegasus backend is a remote API call, so skip all of
+      // the Whisper-process wiring when it's selected.
+      let whisperProcess;
+      // find auto-detected language (set by Whisper's stdout; stays undefined for Pegasus)
+      let foundLanguage;
+      if (!usePegasus) {
       /** INSTANTIATE WHISPER PROCESS **/
       // queue up arguments, path is the first one
       let arguments = [uploadedFilePath];
@@ -166,7 +177,7 @@ async function transcribe ({
       l('transcribe arguments');
       l(arguments);
 
-      const whisperProcess = spawn(whisperPath, arguments);
+      whisperProcess = spawn(whisperPath, arguments);
 
       // TODO: rename
       let serverNumber = processNumber
@@ -179,9 +190,6 @@ async function transcribe ({
         type: 'transcription',
       }
       global.transcriptions.push(process)
-
-      // find auto-detected language
-      let foundLanguage;
 
       //  console output from stdoutt
       whisperProcess.stdout.on('data', data => {
@@ -279,14 +287,18 @@ async function transcribe ({
           }
         }
       });
+      } // end if (!usePegasus)
 
 
       // save date when starting to see how long it's taking
       const startingDate = new Date();
       l(startingDate);
 
-      /** AFTER WHISPER FINISHES, DO THE FILE MANIPULATION / TRANSLATION **/
-      whisperProcess.on('close', async (code) => {
+      /** AFTER TRANSCRIPTION FINISHES, DO THE FILE MANIPULATION / TRANSLATION **/
+      // Shared completion handler: runs identically whether the .srt/.vtt/.txt
+      // files were produced by Whisper (code from the spawned process) or by the
+      // opt-in TwelveLabs Pegasus backend (which we call with code 0).
+      async function onTranscriptionComplete (code) {
         try {
           l('code');
           l(code);
@@ -487,7 +499,16 @@ async function transcribe ({
           l(err);
           throw err;
         }
-      });
+      }
+
+      // Whisper signals completion through the spawned process's close event;
+      // the Pegasus backend resolves a promise and we invoke the same handler.
+      if (usePegasus) {
+        await transcribeWithPegasus({ uploadedFilePath, uploadGeneratedFilename, uploadFolderFileName });
+        await onTranscriptionComplete(0);
+      } else {
+        whisperProcess.on('close', onTranscriptionComplete);
+      }
       // TODO: this doesn't seem to actually work (errors never seem to land here)
     } catch (err) {
       l('error from transcribe-wrapped')

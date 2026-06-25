@@ -35,6 +35,12 @@ const modelsArray = [
   {name: 'Large', value: 'large'},
 ];
 
+// Opt-in TwelveLabs Pegasus backend: only offered when an API key is configured,
+// so default Whisper-only setups are unaffected.
+if (process.env.TWELVELABS_API_KEY) {
+  modelsArray.push({name: 'Pegasus (TwelveLabs)', value: 'pegasus'});
+}
+
 // available models in Libretranslate
 const translationLanguages = [
   {'code':'ar','name':'Arabic'},

@@ -39,6 +39,7 @@
     "pug": "^3.0.2",
     "serve-favicon": "^2.5.0",
     "srt2vtt": "^1.3.1",
+    "twelvelabs-js": "^1.2.8",
     "which": "^3.0.0",
     "ws": "^8.10.0",
     "yt-dlp-wrap": "^2.3.11",

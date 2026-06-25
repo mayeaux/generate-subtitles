@@ -46,6 +46,22 @@ npm start
 
 This should start the server at localhost:3000, at which point if you navigate to there with a browser you should be able to see and use the app.
 
+## Optional: TwelveLabs Pegasus backend
+
+In addition to Whisper, you can optionally transcribe with [TwelveLabs Pegasus](https://twelvelabs.io), a hosted video-understanding model. This is fully opt-in and does not change the default Whisper behavior: it only activates when you set an API key and explicitly pick the **Pegasus (TwelveLabs)** model in the UI.
+
+Because Pegasus runs in the cloud, it does not require a local GPU and can transcribe uploads without Whisper installed.
+
+To enable it, add your API key to `.env`:
+
+```shell
+TWELVELABS_API_KEY=your_key_here
+# optional: reuse an existing Pegasus-enabled index instead of creating one per run
+#TWELVELABS_INDEX_ID=your_index_id
+```
+
+When `TWELVELABS_API_KEY` is set, a **Pegasus (TwelveLabs)** option appears in the model dropdown. Selecting it uploads the file to TwelveLabs, indexes it, and returns `.srt`, `.vtt`, and `.txt` subtitles just like Whisper. You can grab a free API key at https://twelvelabs.io — there's a generous free tier.
+
 ## Using a GPU Cloud Provider
 Note: Unless you have a GPU that can use CUDA, you will likely have to use your CPU to transcribe which is significantly less performant, hence why you may have to rent a GPU server from a cloud provider. The only GPU cloud provider that I've had a good experience with is VastAI which is what I use to run https://freesubtitles.ai , if you use this link I should receive a 2.5% of your purchase for the referral: http://vast.ai/?ref=52232
 
